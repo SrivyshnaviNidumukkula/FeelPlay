@@ -36,21 +36,92 @@
 
     </div>
 
-    <!-- CNN WEBCAM SECTION -->
-    <div id="cameraSection" 
-         style="display: {{ 'block' if mood_type == 'webcam' else 'none' }}">
+   <!-- CNN WEBCAM SECTION -->
+<div id="cameraSection"
+     style="display: {{ 'block' if mood_type == 'webcam' else 'none' }}">
 
-        <h2>AI Emotion Detection 🎥</h2>
+    <h2>AI Emotion Detection 🎥</h2>
 
-        <a href="/webcam_detect">
-            <button>Start AI Detection</button>
-        </a>
+    <video id="video" width="400" height="300" autoplay playsinline></video>
 
-        <p>Press <b>Q</b> to stop camera</p>
+    <br><br>
 
-    </div>
+    <button type="button" onclick="startCamera()">Start Camera</button>
+    <button type="button" onclick="captureEmotion()">Detect Emotion</button>
 
+    <canvas id="canvas" width="400" height="300" style="display:none;"></canvas>
+
+    <p id="cameraStatus"></p>
 </div>
+<script>
+let stream = null;
+
+async function startCamera() {
+    const status = document.getElementById("cameraStatus");
+
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: true
+        });
+
+        const video = document.getElementById("video");
+        video.srcObject = stream;
+
+        status.innerText = "Camera started";
+    } catch (error) {
+        console.error(error);
+        status.innerText = "Camera permission denied or camera unavailable.";
+    }
+}
+
+async function captureEmotion() {
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const status = document.getElementById("cameraStatus");
+
+    if (!stream) {
+        status.innerText = "Start the camera first.";
+        return;
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const imageData = canvas.toDataURL("image/jpeg");
+
+    status.innerText = "Detecting emotion...";
+
+    try {
+        const response = await fetch("/webcam_detect", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                image: imageData
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Server error: " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (data.redirect) {
+            window.location.href = data.redirect;
+        } else if (data.error) {
+            status.innerText = data.error;
+        }
+    } catch (error) {
+        console.error(error);
+        status.innerText = "Emotion detection failed.";
+    }
+}
+</script>
+
+</body>
+</html>
 
 </body>
 </html>
