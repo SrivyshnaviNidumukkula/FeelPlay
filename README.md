@@ -15,6 +15,6 @@ This project is developed to (write what your project does).
 2. Run the code
 
 ## Author
-Somya Alex
+Nidumukkula V M N Sri Vyshnavi
 ## Live Demo
 https://feel-play.onrender.com
