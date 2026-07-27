@@ -21,3 +21,4 @@ def detect_emotion(frame):
     except Exception as e:
         print("Emotion detection error:", e)
         return "neutral"
+    

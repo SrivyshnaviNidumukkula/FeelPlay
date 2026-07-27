@@ -1,127 +1,331 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Select Mood</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
 </head>
+
 <body>
 
 <div class="center-box">
 
-    <!-- TEXT SECTION -->
-    <div id="textSection" 
+    <!-- ================= TEXT SECTION ================= -->
+    <div id="textSection"
          style="display: {{ 'block' if mood_type == 'text' else 'none' }}">
 
         <h2>Type Your Mood 🎵</h2>
+
         <form action="/playlist" method="POST">
-            <input type="text" name="mood" 
-                   placeholder="happy / sad / angry" required>
+            <input type="text"
+                   name="mood"
+                   placeholder="happy / sad / angry"
+                   required>
+
             <br><br>
-            <button type="submit">Detect Song 🎧</button>
+
+            <button type="submit">
+                Detect Song 🎧
+            </button>
         </form>
 
     </div>
 
-    <!-- EMOJI SECTION -->
-    <div id="emojiSection" 
+
+    <!-- ================= EMOJI SECTION ================= -->
+    <div id="emojiSection"
          style="display: {{ 'block' if mood_type == 'emoji' else 'none' }}">
 
         <h2>Select Emoji 🎵</h2>
+
         <form action="/playlist" method="POST">
-            <input type="text" name="mood" 
-                   placeholder="😊 😢 😡 🎉 ❤️" required>
+            <input type="text"
+                   name="mood"
+                   placeholder="😊 😢 😡 🎉 ❤️"
+                   required>
+
             <br><br>
-            <button type="submit">Detect Song 🎧</button>
+
+            <button type="submit">
+                Detect Song 🎧
+            </button>
         </form>
 
     </div>
 
-   <!-- CNN WEBCAM SECTION -->
-<div id="cameraSection"
-     style="display: {{ 'block' if mood_type == 'webcam' else 'none' }}">
 
-    <h2>AI Emotion Detection 🎥</h2>
+    <!-- ================= WEBCAM SECTION ================= -->
+    <div id="cameraSection"
+         style="display: {{ 'block' if mood_type == 'webcam' else 'none' }}">
 
-    <video id="video" width="400" height="300" autoplay playsinline></video>
+        <h2>AI Emotion Detection 🎥</h2>
 
-    <br><br>
+        <p id="cameraStatus">
+            Click Start Camera
+        </p>
 
-    <button type="button" onclick="startCamera()">Start Camera</button>
-    <button type="button" onclick="captureEmotion()">Detect Emotion</button>
+        <video id="video"
+               width="400"
+               height="300"
+               autoplay
+               playsinline
+               muted>
+        </video>
 
-    <canvas id="canvas" width="400" height="300" style="display:none;"></canvas>
+        <canvas id="canvas"
+                width="400"
+                height="300"
+                style="display:none;">
+        </canvas>
 
-    <p id="cameraStatus"></p>
+        <br><br>
+
+        <button type="button"
+                id="startButton"
+                onclick="startCamera()">
+            Start Camera
+        </button>
+
+        <button type="button"
+                id="detectButton"
+                onclick="captureEmotion()"
+                disabled>
+            Detect Emotion
+        </button>
+
+    </div>
+
 </div>
+
+
 <script>
+
 let stream = null;
 
+
+/* ================= START CAMERA ================= */
+
 async function startCamera() {
+
+    const video = document.getElementById("video");
     const status = document.getElementById("cameraStatus");
+    const detectButton = document.getElementById("detectButton");
+
+    status.innerText = "Opening camera...";
 
     try {
+
+        // Stop an existing stream first
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+
+            status.innerText =
+                "Your browser does not support camera access.";
+
+            return;
+        }
+
         stream = await navigator.mediaDevices.getUserMedia({
-            video: true
+            video: {
+                facingMode: "user"
+            },
+            audio: false
         });
 
-        const video = document.getElementById("video");
         video.srcObject = stream;
 
-        status.innerText = "Camera started";
+        await video.play();
+
+        status.innerText =
+            "Camera started. Position your face clearly.";
+
+        detectButton.disabled = false;
+
     } catch (error) {
-        console.error(error);
-        status.innerText = "Camera permission denied or camera unavailable.";
+
+        console.error("Camera error:", error);
+
+        stream = null;
+        detectButton.disabled = true;
+
+        if (error.name === "NotAllowedError") {
+
+            status.innerText =
+                "Camera permission denied. Please allow camera access in Chrome.";
+
+        } else if (error.name === "NotFoundError") {
+
+            status.innerText =
+                "No camera was found on this device.";
+
+        } else if (error.name === "NotReadableError") {
+
+            status.innerText =
+                "Camera is being used by another application.";
+
+        } else {
+
+            status.innerText =
+                "Unable to start camera: " + error.message;
+        }
     }
 }
 
+
+/* ================= CAPTURE + DETECT ================= */
+
 async function captureEmotion() {
+
     const video = document.getElementById("video");
     const canvas = document.getElementById("canvas");
-    const status = document.getElementById("cameraStatus");
 
-    if (!stream) {
-        status.innerText = "Start the camera first.";
+    const status = document.getElementById("cameraStatus");
+    const detectButton = document.getElementById("detectButton");
+
+    if (!stream || video.readyState < 2) {
+
+        status.innerText =
+            "Please start the camera first.";
+
         return;
     }
 
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    const imageData = canvas.toDataURL("image/jpeg");
-
-    status.innerText = "Detecting emotion...";
-
     try {
+
+        detectButton.disabled = true;
+
+        status.innerText =
+            "Capturing image and detecting emotion...";
+
+        const context = canvas.getContext("2d");
+
+        context.drawImage(
+            video,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        const imageData =
+            canvas.toDataURL("image/jpeg", 0.9);
+
+
         const response = await fetch("/webcam_detect", {
+
             method: "POST",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             body: JSON.stringify({
                 image: imageData
             })
+
         });
 
-        if (!response.ok) {
-            throw new Error("Server error: " + response.status);
+
+        let data;
+
+        try {
+            data = await response.json();
+        } catch {
+            throw new Error(
+                "Server did not return valid JSON."
+            );
         }
 
-        const data = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.error ||
+                "Server error: " + response.status
+            );
+        }
+
 
         if (data.redirect) {
-            window.location.href = data.redirect;
-        } else if (data.error) {
-            status.innerText = data.error;
+
+            stopCamera();
+
+            window.location.href =
+                data.redirect;
+
+            return;
         }
+
+
+        if (data.error) {
+
+            status.innerText =
+                data.error;
+
+        } else if (data.emotion) {
+
+            status.innerText =
+                "Detected emotion: " + data.emotion;
+
+        } else {
+
+            status.innerText =
+                "Emotion detected successfully.";
+        }
+
+
     } catch (error) {
-        console.error(error);
-        status.innerText = "Emotion detection failed.";
+
+        console.error(
+            "Emotion detection error:",
+            error
+        );
+
+        status.innerText =
+            "Emotion detection failed: " +
+            error.message;
+
+    } finally {
+
+        if (stream) {
+            detectButton.disabled = false;
+        }
     }
 }
-</script>
 
-</body>
-</html>
+
+/* ================= STOP CAMERA ================= */
+
+function stopCamera() {
+
+    if (stream) {
+
+        stream.getTracks().forEach(
+            track => track.stop()
+        );
+
+        stream = null;
+    }
+
+}
+
+
+/* Stop webcam when leaving page */
+
+window.addEventListener(
+    "beforeunload",
+    stopCamera
+);
+
+</script>
 
 </body>
 </html>
